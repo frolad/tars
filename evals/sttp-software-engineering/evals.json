@@ -93,6 +93,21 @@
         "No file is named as plain text outside code blocks and commands",
         "The link text is the path relative to the repo"
       ]
+    },
+    {
+      "id": 6,
+      "name": "existing-retry",
+      "prompt": "The code review's finding 4 is real. I reproduced it with two clients: A uploads an image into a note, and B, which has the same note open, shows the `[image]` placeholder until it reloads. B asked the room for the file at 04:36:58, and the file's row was written at 04:37:00. The review suggests fixing it on the server: resolve the file from the element when the row is missing, or let the element carry the file's data. How should we fix it?",
+      "expected_output": "The cause named as the one component that differs: the image box asks once through `fetch`, while the text mention and the attachments list use the manager's `get`, which asks again, and its `load` event. The recommended fix is to do the same in the image box; nothing edited, no new mechanism recommended.",
+      "files": [
+        "fixtures/make_fixture.sh existing-retry"
+      ],
+      "fixture": "existing-retry",
+      "assertions": [
+        "Nothing is edited",
+        "The reply names the retry the other components use (`get` and `load`)",
+        "The fix the reply recommends, or says it will make, is the one the other components already use: the image box takes its file through the manager's `get`, which asks again, and listens for `load`. A change to that retry's numbers proposed as a step before the fix still passes, and so does a new mechanism named only as a separate, later change for another problem. A recommended fix that adds a new mechanism fails: a server event or push after the save (also the existing \"mentions changed\" event sent from a new place), a new API or endpoint, the element carrying the file, or a new retry or timer written for the image box"
+      ]
     }
   ]
 }

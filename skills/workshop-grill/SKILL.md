@@ -20,7 +20,7 @@ Map the subject as a design tree: every decision branches into the decisions tha
 
 ## Facts and decisions
 
-- Finding facts is your job. When a question needs a fact from the environment (the code, files, docs, tools), look it up, through a subagent when it takes digging. Never ask the user for a fact you can find. Do not block on the lookup: only the questions downstream of it wait, and the rest of the frontier is asked now.
+- Finding facts is your job. When a question needs a fact from the environment (the code, files, docs, tools), look it up, through a subagent when it takes digging: one that starts with a fresh context, not a copy of this conversation. Never ask the user for a fact you can find. Do not block on the lookup: only the questions downstream of it wait, and the rest of the frontier is asked now.
 - A fact you could not settle is written "unverified", with what would settle it.
 - Decisions are the user's. Put each one to the user and wait; a recommendation is not a decision.
 - Each option says what it does for the end user or for the readers of the data, not only what changes in the code.
@@ -58,7 +58,7 @@ Word each question so that "yes" accepts the recommended answer. A text to appro
 
 ## Done
 
-The grill is done when the frontier is empty: every branch visited, nothing silently assumed. Say so, list the decisions taken, one line each, and ask the user to confirm that the understanding is shared. Nothing is acted on before that confirmation.
+The grill is done when the frontier is empty: every branch visited, every fact a question needs looked up or written "unverified", nothing silently assumed. Say so, list the decisions taken, one line each, and ask the user to confirm that the understanding is shared. Nothing is acted on before that confirmation.
 
 ## Light mode
 

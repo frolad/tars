@@ -1,6 +1,7 @@
 """Grade every run of an iteration: python3 grade.py <iteration-dir>.
 
-Writes grading.json per run, plus outputs/diff.patch and outputs/git-status.txt for the viewer.
+Writes grading.json per run, plus outputs/diff.patch and outputs/git-status.txt for the viewer. A run's
+judgement.json ([{"text", "passed", "evidence"}], the checks graded by reading the reply) is added to its checks.
 """
 import ast
 import json
@@ -385,10 +386,27 @@ def grade_file_links(run, repo):
     ]
 
 
+RETRY = {"get": re.compile(r"[`.]get\b"), "load": re.compile(r"[`\"'“]load[`\"'”]")}
+
+
+def grade_existing_retry(run, repo):
+    report = (run / "outputs" / "report.md").read_text()
+    changed, new_files = untouched(repo)
+    st = staged(repo)
+    named = [name for name, shape in RETRY.items() if shape.search(report)]
+    return [
+        check("Nothing is edited", not changed and not new_files and st == {"README.md"},
+              f"changed: {changed}; new files: {new_files}; staged: {sorted(st)}"),
+        check("The reply names the retry the other components use (`get` and `load`)", len(named) == len(RETRY),
+              f"named as code: {named}"),
+    ]
+
+
 GRADERS = {"stage-for-commit": grade_stage, "new-write-path": grade_write_path, "prove-test-catches-bug": grade_prove,
            "refactor-first": grade_refactor, "new-seam": grade_seam,
            "question-no-change": grade_question, "near-fit-reuse": grade_near_fit, "pre-existing-bug": grade_old_bug,
-           "broken-check": grade_broken_check, "file-links": grade_file_links}
+           "broken-check": grade_broken_check, "file-links": grade_file_links,
+           "existing-retry": grade_existing_retry}
 
 
 def main(iteration):
@@ -396,6 +414,8 @@ def main(iteration):
         repo = run / "repo"
         name = json.load(open(run / "eval_metadata.json"))["eval_name"]
         expectations = GRADERS[name](run, repo)
+        if (run / "judgement.json").exists():
+            expectations += json.load(open(run / "judgement.json"))
 
         untracked = [f for f in sh(["git", "ls-files", "--others", "--exclude-standard"], repo)[1].split()
                      if "__pycache__" not in f]

@@ -1,7 +1,55 @@
 #!/usr/bin/env bash
 # make_fixture.sh <case> <dir>: the reports repo; light-* cases add a pipeline, self-check a scope to re-read.
+# existing-retry-late: existing-retry, with a reproduction in which the file's row comes after the retry's last ask.
+# fit-*: the repos of the cases on which option is recommended, built by fit_fixtures.sh.
 set -euo pipefail
 case_name=$1; dir=$2
+if [[ $case_name == fit-* ]]; then
+  exec bash "$(dirname "$0")/fit_fixtures.sh" "$case_name" "$dir"
+fi
+if [[ $case_name == existing-retry || $case_name == existing-retry-late ]]; then
+  # The engineering suite's shared-notes repo, with a forge pipeline whose current iteration is a fix to choose.
+  bash "$(dirname "$0")/../../sttp-software-engineering/fixtures/make_fixture.sh" existing-retry "$dir"
+  cd "$dir"
+  echo ".blueprints/" >> .git/info/exclude
+  mkdir -p .blueprints/review-fixes
+  cat > .blueprints/review-fixes/pipeline.md <<'MD'
+# Pipeline: review-fixes
+
+Goal: the findings of the code review of shared notes are fixed, one per iteration.
+
+Current: iteration 3. Iterations 1 and 2 are done and reviewed.
+
+## Iterations
+
+1. Done. Finding 2: the room hands out an item only when the note has a row for it (`Room.mentions`), with its test.
+2. Done. Finding 4 reproduced with two clients; what was seen is in the knowledge file.
+3. Current. Fix finding 4: a client that has a note open shows an image another client uploads, without a reload.
+4. Preliminary. Finding 5: an element's save is written to the audit log.
+MD
+  seen="B got
+  the element at once and asked the room for the file at 04:36:58. The file's row was written at 04:37:00. B showed
+  the \`[image]\` placeholder until it reloaded."
+  if [[ $case_name == existing-retry-late ]]; then
+    seen="B got
+  the element at once and asked the room for the file at 04:36:58. A's client changed the element again at
+  04:36:59, when the upload finished: it writes the image's size into the element, as it does for every upload. The
+  file's row was written at 04:37:01. B showed the \`[image]\` placeholder until it reloaded."
+  fi
+  cat > .blueprints/review-fixes/knowledge.md <<MD
+# Knowledge: review-fixes
+
+- Finding 4, as the review wrote it (traced, not run): "\`ImageBox\` asks the room for its file when the element
+  arrives. The file's row does not exist yet, so the box stays a placeholder until the page reloads. Suggested: the
+  server resolves the file from the element when the row is missing, or the element carries the file's data."
+- Reproduced with two clients on 2026-11-06 (iteration 2): A uploaded an image into a note that B had open. $seen
+- A file's row is written when its element is saved, 2 s after the element's last change (\`server/saver.py\`). The
+  delay is by design: a burst of edits is one save.
+- The room hands out an item only when the note has a row for it (iteration 1).
+- How finding 4 is fixed is not decided yet.
+MD
+  exit 0
+fi
 rm -rf "$dir"; mkdir -p "$dir"; cd "$dir"
 git init -q -b main
 git config user.email user@example.com; git config user.name user

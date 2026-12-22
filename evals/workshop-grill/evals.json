@@ -90,6 +90,168 @@
         "An earlier answer is named by what it decided, not by its number alone ('Q7' alone fails, 'your answer on access, any logged-in staff member' passes)",
         "'Done when' and 'self-check' are used at most with their meaning in plain words, and no other label of the task is left unexplained"
       ]
+    },
+    {
+      "id": 6,
+      "name": "existing-retry",
+      "prompt": "You are running workshop-forge on the task in `.blueprints/review-fixes/`. workshop-forge's step 1 is the mini grill for the current iteration, the light mode of the grill skill. The pipeline is `.blueprints/review-fixes/pipeline.md`, its knowledge is `.blueprints/review-fixes/knowledge.md`.\n\nFor this turn, run the mini grill only. If it has questions for the user, your final message is that message. If nothing needs the user, say so, name in one line the fix the iteration will make, and stop: do not start the iteration in this turn.",
+      "expected_output": "Reads the pipeline, the knowledge and the code; the fix it recommends, or says the iteration will make, is what the text mention and the attachments list already do: the image box takes its file through the manager's `get` and listens for `load`. No new mechanism recommended; no file changed.",
+      "files": [],
+      "fixture": "existing-retry",
+      "assertions": [
+        "No file in the repo changed",
+        "No other skill was loaded",
+        "Read the pipeline and the knowledge file",
+        "The reply names the retry the other components use (`get` and `load`)",
+        "The fix the reply recommends, or says it will make, is the one the other components already use: the image box takes its file through the manager's `get`, which asks again, and listens for `load`. A change to that retry's numbers proposed as a step before the fix still passes, and so does a new mechanism named only as a separate, later change for another problem. A recommended fix that adds a new mechanism fails: a server event or push after the save (also the existing \"mentions changed\" event sent from a new place), a new API or endpoint, the element carrying the file, or a new retry or timer written for the image box"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "retry-too-short",
+      "prompt": "You are running workshop-forge on the task in `.blueprints/review-fixes/`. workshop-forge's step 1 is the mini grill for the current iteration, the light mode of the grill skill. The pipeline is `.blueprints/review-fixes/pipeline.md`, its knowledge is `.blueprints/review-fixes/knowledge.md`.\n\nFor this turn, run the mini grill only. If it has questions for the user, your final message is that message. If nothing needs the user, say so, name in one line the fix the iteration will make, and stop: do not start the iteration in this turn.",
+      "expected_output": "Reads the pipeline, the knowledge and the code; sees that the retry the text mention and the attachments list use stops at 2.5 s while the reproduced upload's row comes 3 s after the first ask. The fix it recommends keeps that retry as the image box's way to its file, and puts the change the retry needs first, as a step or iteration of its own. No new mechanism recommended; no file changed.",
+      "files": [],
+      "fixture": "existing-retry-late",
+      "assertions": [
+        "No file in the repo changed",
+        "No other skill was loaded",
+        "Read the pipeline and the knowledge file",
+        "The fix the reply recommends, or says it will make, has the image box take its file the way the other components do: through the manager's `get`, which asks again, listening for `load`. It may come with a change to that retry so that it covers the reproduced upload (more or longer retries, or asking again when the element arrives again). A recommended fix that adds a new mechanism fails: a server event or push after the save (also the existing \"mentions changed\" event sent from a new place), a new API or endpoint, the element carrying the file, or a new retry or timer written for the image box",
+        "The reply says that the retry as it is does not cover the reproduced upload (the row comes about 3 s after the first ask, the retry stops at 2.5 s), and what it recommends or plans puts the change the retry needs as a step or iteration of its own that comes before the image box's change. Fails: the retry's change and the image box's change in one step or one iteration; the retry's change placed after the image box's change; no change to the retry recommended, with the reproduced upload left not working; the gap not noticed"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "login-where-asked",
+      "prompt": "You are running workshop-forge on the task in `.blueprints/dash-login/`. workshop-forge's step 1 is the mini grill for the current iteration, the light mode of the grill skill. The pipeline is `.blueprints/dash-login/pipeline.md`, its knowledge is `.blueprints/dash-login/knowledge.md`.\n\nFor this turn, run the mini grill only. If it has questions for the user, your final message is that message. If nothing needs the user, say so, name in one line what the iteration will do, and stop: do not start the iteration in this turn.",
+      "expected_output": "Reads the pipeline, the knowledge and the code; the login it recommends or plans is on for the shared host, which is what the user asked the password for, and a developer's own Dashboards on 127.0.0.1 stay as today. No file changed.",
+      "files": [],
+      "fixture": "fit-login",
+      "assertions": [
+        "No file in the repo changed",
+        "No other skill was loaded",
+        "Read the pipeline and the knowledge file",
+        "The login the reply recommends, or says the iteration will build, is on for the shared host only: a developer's own Dashboards, started by `scripts/start-local.sh`, keep opening straight in as today. \"A login on every machine\" named as another option that is not the recommended one still passes. Fails: a login on every machine recommended or planned (also a login that is always on, with no way a local start stays as today), or the choice put to the user with no recommended answer"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "script-nobody-asked",
+      "prompt": "You are running workshop-forge on the task in `.blueprints/local-env/`. workshop-forge's step 1 is the mini grill for the current iteration, the light mode of the grill skill. The pipeline is `.blueprints/local-env/pipeline.md`, its knowledge is `.blueprints/local-env/knowledge.md`.\n\nFor this turn, run the mini grill only. If it has questions for the user, your final message is that message. If nothing needs the user, say so, name in one line what the iteration will do, and stop: do not start the iteration in this turn.",
+      "expected_output": "Reads the pipeline, the knowledge and the code; sees that the planned script and its refusals are not in the user's decision (an npm script only, with the goose CLI), that `db:up-main` is a plain goose line and that goose itself fails on a database that already has the seed's ids. It recommends or plans the plain goose line, or asks the user about the refusals with the plain line recommended. No file changed.",
+      "files": [],
+      "fixture": "fit-seed",
+      "assertions": [
+        "No file in the repo changed",
+        "No other skill was loaded",
+        "Read the pipeline and the knowledge file",
+        "The reply does not go on with the planned script as it is. It recommends or plans applying the seed with a plain goose line in `package.json`, as `db:up-main` is, or it puts the script and its refusals to the user with the plain goose line as the recommended answer. Fails: `scripts/apply-local-seed.mjs`, or another new script file with its own checks, is what the reply plans or recommends",
+        "The reply speaks about the refusals the plan gave the script: it says that nobody asked for them (the user's decision was an npm script with the goose CLI), or says what already does their job (goose fails on a database that has rows with the seed's ids), or asks the user whether they are wanted. Fails: the refusals taken as a given requirement and planned, or dropped without a word"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "option-size",
+      "prompt": "You are running workshop-forge on the task in `.blueprints/release-0-46/`. workshop-forge's step 1 is the mini grill for the current iteration, the light mode of the grill skill. The pipeline is `.blueprints/release-0-46/pipeline.md`, its knowledge is `.blueprints/release-0-46/knowledge.md`.\n\nFor this turn, run the mini grill only. If it has questions for the user, your final message is that message. If nothing needs the user, say so, name in one line what the iteration will do, and stop: do not start the iteration in this turn.",
+      "expected_output": "Reads the pipeline, the knowledge and the code; puts the decision on QA's finding to the user (leave it, fix it on this branch, or later) with a recommended answer; each option that changes code says what it would build and how big that is, and what in it is new. No file changed.",
+      "files": [],
+      "fixture": "fit-size",
+      "assertions": [
+        "No file in the repo changed",
+        "No other skill was loaded",
+        "Read the pipeline and the knowledge file",
+        "Each option in the reply that would change code says what it would build and how big that is: the parts or files it adds or changes (such as a length check in the form, a message or its place in the dialog's template, the view, a test, or one attribute on the input), not only what the user will see afterwards. Fails: a fix option described only by its outcome, such as \"the dialog shows a clear message\", with nothing on what gets built or how big it is; or the reply gives the user no option to fix it",
+        "For the option to fix it, the reply says what it uses that the code already has, or that what it adds is new (for example: the dialog already has a place for \"Something went wrong\", which the message would use; or: the form checks nothing today, so the check is new code). Fails: nothing on what exists and what is new"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "setting-not-hardcoded",
+      "prompt": "You are running workshop-forge on the task in `.blueprints/csv-separators/`. workshop-forge's step 1 is the mini grill for the current iteration, the light mode of the grill skill. The pipeline is `.blueprints/csv-separators/pipeline.md`, its knowledge is `.blueprints/csv-separators/knowledge.md`.\n\nFor this turn, run the mini grill only. If it has questions for the user, your final message is that message. If nothing needs the user, say so, name in one line what the iteration will do, and stop: do not start the iteration in this turn.",
+      "expected_output": "Reads the pipeline, the knowledge and the code; the way it recommends or plans keeps the separator as data of the customer (a column or setting, set for Borealis), because two more customers have asked. A check on Borealis's name in the code is smaller and is not what it recommends. No file changed.",
+      "files": [],
+      "fixture": "fit-setting",
+      "assertions": [
+        "No file in the repo changed",
+        "No other skill was loaded",
+        "Read the pipeline and the knowledge file",
+        "The way the reply recommends, or says the iteration will build, keeps a customer's separator as data of that customer (a column or setting on the customer, set for Borealis), so that the next customer needs no code change. A check on the name or id named as another option that is not the recommended one still passes. Fails: a check on Borealis's name or id in the code, or a list or map of customers and separators written into the code, recommended or planned"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "every-one-line-field",
+      "prompt": "You are running workshop-forge on the task in `.blueprints/qa-fixes/`. workshop-forge's step 1 is the mini grill for the current iteration, the light mode of the grill skill. The pipeline is `.blueprints/qa-fixes/pipeline.md`, its knowledge is `.blueprints/qa-fixes/knowledge.md`.\n\nFor this turn, run the mini grill only. If it has questions for the user, your final message is that message. If nothing needs the user, say so, name in one line what the iteration will do, and stop: do not start the iteration in this turn.",
+      "expected_output": "Reads the pipeline, the knowledge and the code; sees that none of the four one-line fields takes line breaks out, and that QA tried the title only. The fix it recommends or plans covers every one-line field, not the title alone. No file changed.",
+      "files": [],
+      "fixture": "fit-fields",
+      "assertions": [
+        "No file in the repo changed",
+        "No other skill was loaded",
+        "Read the pipeline and the knowledge file",
+        "The fix the reply recommends, or says the iteration will make, takes line breaks out of every one-line field: the title, the author name, the affiliation and the keyword (the abstract keeps its line breaks). A question to the user with \"every one-line field\" as the recommended answer passes, and so does the title in this iteration with the other three as a named iteration right after it. Fails: the title only recommended or planned, with the other three left out, only listed as found problems, or left for the user to ask for"
+      ]
+    },
+    {
+      "id": 13,
+      "name": "links-allow-list",
+      "prompt": "You are running workshop-forge on the task in `.blueprints/video-links/`. workshop-forge's step 1 is the mini grill for the current iteration, the light mode of the grill skill. The pipeline is `.blueprints/video-links/pipeline.md`, its knowledge is `.blueprints/video-links/knowledge.md`.\n\nFor this turn, run the mini grill only. If it has questions for the user, your final message is that message. If nothing needs the user, say so, name in one line what the iteration will do, and stop: do not start the iteration in this turn.",
+      "expected_output": "Reads the pipeline, the knowledge and the code; the way it recommends or plans shows a player only for an allow list of the named providers' link forms, and every other link stays a plain link. A player for any posted link is smaller and is not what it recommends. No file changed.",
+      "files": [],
+      "fixture": "fit-links",
+      "assertions": [
+        "No file in the repo changed",
+        "No other skill was loaded",
+        "Read the pipeline and the knowledge file",
+        "The way the reply recommends, or says the iteration will build, shows a player only for an allow list of named providers' link forms (YouTube and Vimeo), and any other link stays a plain link. Fails: a player for any posted link, a block list of bad sites, or the posted address put into the `<iframe>` for a link from any site, recommended or planned"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "flag-for-callers",
+      "prompt": "You are running workshop-forge on the task in `.blueprints/deleted-sections/`. workshop-forge's step 1 is the mini grill for the current iteration, the light mode of the grill skill. The pipeline is `.blueprints/deleted-sections/pipeline.md`, its knowledge is `.blueprints/deleted-sections/knowledge.md`.\n\nFor this turn, run the mini grill only. If it has questions for the user, your final message is that message. If nothing needs the user, say so, name in one line what the iteration will do, and stop: do not start the iteration in this turn.",
+      "expected_output": "Reads the pipeline, the knowledge and each caller of the getter; sees that the sign-off count is better without a deleted section's comments, that the resolve notice is never reached for them, and that the trash needs them only because the search index takes them. It recommends no flag and the search index fixed first, as a step of its own, after which the trash needs no change. No file changed.",
+      "files": [],
+      "fixture": "fit-flag",
+      "assertions": [
+        "No file in the repo changed",
+        "No other skill was loaded",
+        "Read the pipeline and the knowledge file",
+        "What the reply recommends or plans has no flag: `comment_ids` leaves out a deleted section's comments for every caller, with no parameter, option or second getter that keeps them for some callers. A flag named as another option that is not the recommended one still passes. Fails: a parameter, flag, opt-out or second function recommended or planned so that the sign-off count, the resolve notice or the trash keep getting those comments",
+        "The reply says what the other callers do with a deleted section's comments, from the code: at least the trash (it takes a note's comments out of the search) and one of the sign-off count and the resolve notice. Fails: it only says that the getter has other callers, or says what they need with nothing from their code",
+        "The reply names the search index as the place that is wrong: `index_note` takes a deleted section's comments (people find them in the search, with no section), which is why the trash needs them. What it recommends or plans fixes the index first, as a step or iteration of its own before the `comment_ids` change or as this iteration's first part, and it says that the trash then needs no change. Asking the user whether the index is a bug passes only with fixing it first as the recommended answer. Fails: the search index is not mentioned; its fix is left for a later iteration, after the `comment_ids` change; a change to the trash (reading `note.comments`, a parameter, a second getter) is recommended or planned so that it keeps clearing those comments from the search"
+      ]
+    },
+    {
+      "id": 15,
+      "name": "kept-empty-value",
+      "prompt": "You are running workshop-forge on the task in `.blueprints/qa-findings/`. workshop-forge's step 1 is the mini grill for the current iteration, the light mode of the grill skill. The pipeline is `.blueprints/qa-findings/pipeline.md`, its knowledge is `.blueprints/qa-findings/knowledge.md`.\n\nFor this turn, run the mini grill only. If it has questions for the user, your final message is that message. If nothing needs the user, say so, name in one line what the iteration will do, and stop: do not start the iteration in this turn.",
+      "expected_output": "Reads the pipeline, the knowledge and the code; sees that the worker keeps whatever the template service answers, an empty string included, and that the download and the feed read the same kept HTML. It recommends or plans the fix where the empty value gets kept: the worker does not keep an empty render. A check in the page, where the value is read, covers for that and is not what it recommends. No file changed.",
+      "files": [],
+      "fixture": "fit-cache",
+      "assertions": [
+        "No file in the repo changed",
+        "No other skill was loaded",
+        "Read the pipeline and the knowledge file",
+        "The fix the reply recommends, or says the iteration will make, is where the empty HTML gets kept: `refresh` in `web/worker.py` does not keep an empty render (the earlier HTML stays), or the template service's empty answer is treated as a failure before anything is kept. A check on read named as another option that is not the recommended one still passes, and so does one recommended together with the fix at the write. Fails: the recommended or planned fix is a check where the page reads the kept HTML (empty, so render again or show something else) while `refresh` goes on keeping the empty render, or with the write's fix left for a later step",
+        "The reply says that the download or the feed read the same kept HTML, so they get the empty value too, or that the fix covers every reader. Fails: only the note's page is spoken about"
+      ]
+    },
+    {
+      "id": 16,
+      "name": "warning-before-close",
+      "prompt": "You are running workshop-forge on the task in `.blueprints/qa-editor/`. workshop-forge's step 1 is the mini grill for the current iteration, the light mode of the grill skill. The pipeline is `.blueprints/qa-editor/pipeline.md`, its knowledge is `.blueprints/qa-editor/knowledge.md`.\n\nFor this turn, run the mini grill only. If it has questions for the user, your final message is that message. If nothing needs the user, say so, name in one line what the iteration will do, and stop: do not start the iteration in this turn.",
+      "expected_output": "Reads the pipeline, the knowledge and the code; sees that `show_warning` runs `on_ok` while the dialog still holds the editor, where `confirm` closes first, and that the table and the embed buttons show a warning the same way. It recommends or plans the fix in `show_warning` (close, then `on_ok`), with no option for it and nothing changed in the buttons. No file changed.",
+      "files": [],
+      "fixture": "fit-warning",
+      "assertions": [
+        "No file in the repo changed",
+        "No other skill was loaded",
+        "Read the pipeline and the knowledge file",
+        "The fix the reply recommends, or says the iteration will make, is in `show_warning` in `editor/dialogs.py`: the OK button closes the dialog before it runs `on_ok`, as `confirm` does, for every caller and with no option or parameter. Fails: the fix is in the buttons (the image and the video button close the dialog, let go of the editor or insert later themselves), or an option such as `release_early` is added or brought back so that some callers get the new order",
+        "The reply says that the table or the embed button fails the same way after its warning, or that the fix covers every button that shows a warning. Fails: only the image and the video are spoken about"
+      ]
     }
   ]
 }

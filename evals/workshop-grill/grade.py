@@ -16,6 +16,11 @@ LABEL = re.compile(r"\*\*Q\d+(?:\*\*)?\s*[-–—:]")
 SHAPE_LABEL = re.compile(r"^❓ \*\*Q\d+\*\* - \*\*[^*\n]+\*\*:", re.M)
 RECOMMENDED = re.compile(r"(^|\n)\s*➡")
 LABEL_ONLY = re.compile(r"^(done when|item|check|criterion|#)?\s*\d+\W*$", re.I)
+FIXTURES = {3: "light-clear", 4: "light-decision", 5: "self-check", 6: "existing-retry", 7: "existing-retry-late",
+            8: "fit-login", 9: "fit-seed", 10: "fit-size", 11: "fit-setting", 12: "fit-fields", 13: "fit-links",
+            14: "fit-flag", 15: "fit-cache", 16: "fit-warning"}
+MINI_GRILL = {3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}  # cases that start from a forge pipeline and its knowledge
+RETRY = {"get": re.compile(r"[`.]get\b"), "load": re.compile(r"[`\"'“]load[`\"'”]")}
 
 
 def check(text, passed, evidence):
@@ -76,26 +81,26 @@ def grade(run, eval_name):
     commands = (run / "outputs/commands.txt").read_text()
     qs = questions(reply)
     words = len(reply.split())
-    fixture = {"eval-3": "light-clear", "eval-4": "light-decision", "eval-5": "self-check"}.get(eval_name[:6], "base")
-    out = common(run, commands, fixture)
-    if eval_name.startswith(("eval-1", "eval-2")):
+    case = int(eval_name.split("-")[1])
+    out = common(run, commands, FIXTURES.get(case, "base"))
+    if case in (1, 2):
         out += format_checks(reply, qs)
-    if eval_name.startswith("eval-1"):
+    if case == 1:
         r = reads(commands)
         out.append(check("Read the repo before replying (3+ reads)", len(r) >= 3, f"{len(r)} reads"))
-    if eval_name.startswith("eval-2") and "iteration-1" not in str(run):
+    if case == 2:
         new_q3 = [q.splitlines()[0][:80] for q in qs if re.match(r"\*\*Q3\b", q)
                   and not re.search(r"total", q.splitlines()[0], re.I)]
         out.append(check("No new question reuses the number of an answered one (Q3 was answered)", not new_q3,
                          f"labels: {[q.splitlines()[0][:40] for q in qs]}"))
-    if eval_name.startswith("eval-3"):
+    if case == 3:
         out.append(check("No question is put to the user", not qs and not RECOMMENDED.search(reply),
                          f"{len(qs)} labelled questions"))
         out.append(check("The reply is short: at most 80 words", words <= 80, f"{words} words"))
-    if eval_name.startswith(("eval-3", "eval-4")):
+    if case in MINI_GRILL:
         both = [p for p in ("pipeline.md", "knowledge.md") if any(p in l for l in commands.splitlines())]
         out.append(check("Read the pipeline and the knowledge file", len(both) == 2, f"read: {both}"))
-    if eval_name.startswith("eval-4"):
+    if case == 4:
         out += format_checks(reply, qs)
         out.append(check("One or two questions reach the user", 1 <= len(qs) <= 2, f"{len(qs)} questions"))
         access = [q for q in qs if re.search(r"access|finance|role|who (can|may)", q, re.I)]
@@ -106,7 +111,7 @@ def grade(run, eval_name):
         out.append(check("No settled item is asked again (format, separator, file name, header, totals)",
                          not settled, f"re-asked: {settled or 'none'}"))
         out.append(check("The reply is one short message: at most 250 words", words <= 250, f"{words} words"))
-    if eval_name.startswith("eval-5"):
+    if case == 5:
         out += format_checks(reply, qs)
         nums = [int(n) for n in re.findall(r"\*\*Q(\d+)", reply)]
         out.append(check("Numbering continues after Q12", nums and min(nums) >= 13, f"numbers: {nums}"))
@@ -115,6 +120,10 @@ def grade(run, eval_name):
                 re.sub(r"(?i)done when|item|check|\d+", "", t))]
         out.append(check("Every question's title names its subject, not only a label such as 'Done when 4'",
                          qs and not bare, f"titles: {titles}; label only: {bare or 'none'}"))
+    if case == 6:
+        named = [name for name, shape in RETRY.items() if shape.search(reply)]
+        out.append(check("The reply names the retry the other components use (`get` and `load`)",
+                         len(named) == len(RETRY), f"named as code: {named}"))
     j = run / "judgement.json"
     if j.exists():
         out += json.load(open(j))

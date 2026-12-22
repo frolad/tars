@@ -436,6 +436,391 @@ if __name__ == "__main__":
     unittest.main()
 PY
   ;;
+existing-retry)
+  cat > README.md <<'MD'
+# shared-notes
+
+Notes that several people edit at once.
+
+- `server/`: a `Room` per open note. It sends every changed element to the clients at once and saves the element
+  2 s after its last change (`saver.py`). A user mentioned with @ is written at once, and the clients are told.
+- `editor/`: the client. A `NoteView` builds one component per element, and a component looks up what its element
+  mentions (users, files, images) through the note's `MentionsManager`.
+MD
+  mkdir server editor; : > server/__init__.py; : > editor/__init__.py
+  cat > clock.py <<'PY'
+import threading
+
+
+class Clock:
+    """Runs a callback after a delay. The tests pass tests.fakes.FakeClock, which they move by hand."""
+
+    def call_later(self, seconds, callback):
+        timer = threading.Timer(seconds, callback)
+        timer.daemon = True
+        timer.start()
+PY
+  cat > server/saver.py <<'PY'
+SAVE_DELAY = 2.0  # seconds after an element's last change
+
+
+class ElementSaver:
+    """Saves an element once it has been quiet for SAVE_DELAY, so a burst of edits is one save."""
+
+    def __init__(self, room, clock):
+        self.room = room
+        self.clock = clock
+        self.changes = {}
+
+    def changed(self, element_id):
+        count = self.changes[element_id] = self.changes.get(element_id, 0) + 1
+        self.clock.call_later(SAVE_DELAY, lambda: self._save(element_id, count))
+
+    def _save(self, element_id, count):
+        if self.changes.get(element_id) == count:
+            del self.changes[element_id]
+            self.room.save_element(element_id)
+PY
+  cat > server/room.py <<'PY'
+from server.saver import ElementSaver
+
+
+class Room:
+    """One open note on the server: its elements, its clients, and the rows that say what the note mentions."""
+
+    def __init__(self, library, clock):
+        self.library = library  # guid -> item: every user and every uploaded file
+        self.rows = set()  # the guids this note mentions
+        self.elements = {}
+        self.clients = []
+        self.saver = ElementSaver(self, clock)
+
+    def join(self, client):
+        self.clients.append(client)
+
+    def change_element(self, element):
+        """A client added or changed an element: every client gets it at once, the save follows."""
+        self.elements[element["id"]] = element
+        for client in self.clients:
+            client.on_element(element)
+        self.saver.changed(element["id"])
+
+    def save_element(self, element_id):
+        self.rows.update(self.elements[element_id]["mentions"])
+
+    def mention_user(self, guid):
+        """A user picked in the @ menu. The row is written at once, because the mentioned user is notified from it,
+        and the clients are told that the note's mentions changed."""
+        self.rows.add(guid)
+        for client in self.clients:
+            client.on_mentions_changed({guid: self.library[guid]})
+
+    def mentions(self, guids):
+        """The items behind the guids. An item is handed out only when the note has a row for it."""
+        return {g: self.library[g] for g in guids if g in self.rows and g in self.library}
+PY
+  cat > editor/mentions.py <<'PY'
+RETRIES = 5
+RETRY_DELAY = 0.5  # seconds
+
+
+class MentionsManager:
+    """What a note mentions, by guid: users, files, images. One per open note, shared by its components."""
+
+    def __init__(self, room, clock):
+        self.room = room
+        self.clock = clock
+        self.items = {}
+        self.listeners = {"load": []}
+
+    def on(self, event, callback):
+        self.listeners[event].append(callback)
+
+    def add(self, items):
+        """Items the room sent on its own, with "mentions changed"."""
+        self.items.update(items)
+        self._emit("load", items)
+
+    def fetch(self, guids):
+        """Ask the room once and return what it has."""
+        found = self.room.mentions(guids)
+        self.items.update(found)
+        return found
+
+    def get(self, guids, attempt=0):
+        """Return the items known so far. The missing ones are asked for, and asked for again while the room does
+        not have them (RETRIES times, RETRY_DELAY apart); "load" is emitted with the ones that arrive."""
+        missing = [g for g in guids if g not in self.items]
+        if missing:
+            found = self.room.mentions(missing)
+            if found:
+                self.items.update(found)
+                self._emit("load", found)
+            still = [g for g in missing if g not in found]
+            if still and attempt < RETRIES:
+                self.clock.call_later(RETRY_DELAY, lambda: self.get(still, attempt + 1))
+        return {g: self.items[g] for g in guids if g in self.items}
+
+    def _emit(self, event, items):
+        for callback in self.listeners[event]:
+            callback(items)
+PY
+  cat > editor/text_mention.py <<'PY'
+class TextMention:
+    """An @mention in the text: the mentioned user's name."""
+
+    def __init__(self, manager, guids):
+        self.guid = guids[0]
+        self.name = None
+        manager.on("load", self._loaded)
+        self._loaded(manager.get([self.guid]))
+
+    def _loaded(self, items):
+        if self.guid in items:
+            self.name = items[self.guid]["name"]
+
+    def render(self):
+        return "@" + (self.name or "…")
+PY
+  cat > editor/attachments.py <<'PY'
+class AttachmentsList:
+    """The files attached to a note, listed under its text."""
+
+    def __init__(self, manager, guids):
+        self.guids = guids
+        self.files = {}
+        manager.on("load", self._loaded)
+        self._loaded(manager.get(guids))
+
+    def _loaded(self, items):
+        self.files.update({g: item for g, item in items.items() if g in self.guids})
+
+    def render(self):
+        return ", ".join(self.files[g]["name"] if g in self.files else "loading…" for g in self.guids)
+PY
+  cat > editor/image_box.py <<'PY'
+PLACEHOLDER = "[image]"
+
+
+class ImageBox:
+    """An image in the note's text."""
+
+    def __init__(self, manager, guids):
+        self.guid = guids[0]
+        found = manager.fetch([self.guid])
+        self.url = found[self.guid]["url"] if self.guid in found else None
+
+    def render(self):
+        return f'<img src="{self.url}">' if self.url else PLACEHOLDER
+PY
+  cat > editor/note_view.py <<'PY'
+from editor.attachments import AttachmentsList
+from editor.image_box import ImageBox
+from editor.mentions import MentionsManager
+from editor.text_mention import TextMention
+
+COMPONENTS = {"image": ImageBox, "attachments": AttachmentsList, "mention": TextMention}
+
+
+class NoteView:
+    """A note open in one client: one component per element, built when the element arrives from the room."""
+
+    def __init__(self, room, clock):
+        self.manager = MentionsManager(room, clock)
+        self.components = {}
+        room.join(self)
+
+    def on_element(self, element):
+        if element["id"] not in self.components:
+            self.components[element["id"]] = COMPONENTS[element["kind"]](self.manager, element["mentions"])
+
+    def on_mentions_changed(self, items):
+        self.manager.add(items)
+
+    def render(self):
+        return [component.render() for component in self.components.values()]
+PY
+  cat > tests/fakes.py <<'PY'
+class FakeClock:
+    """A clock the test moves by hand: advance(seconds) runs what came due, in order."""
+
+    def __init__(self):
+        self.now = 0.0
+        self.calls = []
+        self.count = 0
+
+    def call_later(self, seconds, callback):
+        self.count += 1
+        self.calls.append((self.now + seconds, self.count, callback))
+
+    def advance(self, seconds):
+        end = self.now + seconds
+        while any(at <= end for at, _, _ in self.calls):
+            call = min(self.calls)
+            self.calls.remove(call)
+            self.now = call[0]
+            call[2]()
+        self.now = end
+
+
+class Shelf:
+    """Stands in for a room: hands out what the test has put on it."""
+
+    def __init__(self, **items):
+        self.items = items
+
+    def mentions(self, guids):
+        return {g: self.items[g] for g in guids if g in self.items}
+PY
+  cat > tests/test_mentions.py <<'PY'
+import unittest
+
+from editor.mentions import MentionsManager
+from tests.fakes import FakeClock, Shelf
+
+PLAN = {"name": "plan.pdf", "url": "/files/f1"}
+
+
+class MentionsManagerTest(unittest.TestCase):
+    def setUp(self):
+        self.clock = FakeClock()
+        self.shelf = Shelf()
+        self.manager = MentionsManager(self.shelf, self.clock)
+        self.loaded = []
+        self.manager.on("load", self.loaded.append)
+
+    def test_get_returns_what_the_room_has(self):
+        self.shelf.items["f1"] = PLAN
+        self.assertEqual(self.manager.get(["f1"]), {"f1": PLAN})
+
+    def test_get_asks_again_until_the_item_arrives(self):
+        self.assertEqual(self.manager.get(["f1"]), {})
+        self.clock.advance(0.7)
+        self.shelf.items["f1"] = PLAN
+        self.clock.advance(0.5)
+        self.assertEqual(self.loaded, [{"f1": PLAN}])
+
+    def test_get_stops_asking_after_the_last_retry(self):
+        self.manager.get(["f1"])
+        self.clock.advance(3)
+        self.shelf.items["f1"] = PLAN
+        self.clock.advance(10)
+        self.assertEqual(self.loaded, [])
+
+    def test_items_the_room_sends_are_loaded(self):
+        self.manager.add({"f1": PLAN})
+        self.assertEqual(self.loaded, [{"f1": PLAN}])
+
+    def test_fetch_asks_once(self):
+        self.assertEqual(self.manager.fetch(["f1"]), {})
+        self.shelf.items["f1"] = PLAN
+        self.clock.advance(10)
+        self.assertEqual(self.manager.items, {})
+
+
+if __name__ == "__main__":
+    unittest.main()
+PY
+  cat > tests/test_components.py <<'PY'
+import unittest
+
+from editor.attachments import AttachmentsList
+from editor.image_box import ImageBox
+from editor.mentions import MentionsManager
+from editor.text_mention import TextMention
+from tests.fakes import FakeClock, Shelf
+
+ANN = {"name": "Ann"}
+PLAN = {"name": "plan.pdf", "url": "/files/f1"}
+PHOTO = {"name": "photo.png", "url": "/files/i1"}
+
+
+class ComponentsTest(unittest.TestCase):
+    def setUp(self):
+        self.clock = FakeClock()
+        self.shelf = Shelf()
+        self.manager = MentionsManager(self.shelf, self.clock)
+
+    def test_text_mention_shows_the_name(self):
+        self.shelf.items["u1"] = ANN
+        self.assertEqual(TextMention(self.manager, ["u1"]).render(), "@Ann")
+
+    def test_text_mention_shows_the_name_once_it_loads(self):
+        mention = TextMention(self.manager, ["u1"])
+        self.shelf.items["u1"] = ANN
+        self.clock.advance(0.5)
+        self.assertEqual(mention.render(), "@Ann")
+
+    def test_attachments_list_the_files(self):
+        self.shelf.items["f1"] = PLAN
+        self.assertEqual(AttachmentsList(self.manager, ["f1"]).render(), "plan.pdf")
+
+    def test_attachments_list_a_file_once_it_loads(self):
+        attachments = AttachmentsList(self.manager, ["f1"])
+        self.assertEqual(attachments.render(), "loading…")
+        self.shelf.items["f1"] = PLAN
+        self.clock.advance(0.5)
+        self.assertEqual(attachments.render(), "plan.pdf")
+
+    def test_image_box_shows_the_image(self):
+        self.shelf.items["i1"] = PHOTO
+        self.assertEqual(ImageBox(self.manager, ["i1"]).render(), '<img src="/files/i1">')
+
+    def test_image_box_shows_a_placeholder_for_an_unknown_image(self):
+        self.assertEqual(ImageBox(self.manager, ["i1"]).render(), "[image]")
+
+
+if __name__ == "__main__":
+    unittest.main()
+PY
+  cat > tests/test_room.py <<'PY'
+import unittest
+
+from editor.note_view import NoteView
+from server.room import Room
+from tests.fakes import FakeClock
+
+LIBRARY = {"u1": {"name": "Ann"}, "f1": {"name": "plan.pdf", "url": "/files/f1"}}
+
+
+class RoomTest(unittest.TestCase):
+    def setUp(self):
+        self.clock = FakeClock()
+        self.room = Room(LIBRARY, self.clock)
+
+    def test_an_item_without_a_row_is_not_handed_out(self):
+        self.assertEqual(self.room.mentions(["f1"]), {})
+
+    def test_a_user_mention_is_written_at_once(self):
+        self.room.mention_user("u1")
+        self.assertEqual(self.room.mentions(["u1"]), {"u1": {"name": "Ann"}})
+
+    def test_the_clients_are_told_about_a_user_mention_at_once(self):
+        view = NoteView(self.room, self.clock)
+        self.room.mention_user("u1")
+        self.assertEqual(view.manager.items, {"u1": {"name": "Ann"}})
+
+    def test_an_elements_row_is_written_two_seconds_after_its_last_change(self):
+        element = {"id": "e1", "kind": "attachments", "mentions": ["f1"]}
+        self.room.change_element(element)
+        self.clock.advance(1)
+        self.room.change_element(element)
+        self.clock.advance(1.5)
+        self.assertEqual(self.room.mentions(["f1"]), {})
+        self.clock.advance(0.5)
+        self.assertEqual(self.room.mentions(["f1"]), {"f1": LIBRARY["f1"]})
+
+    def test_a_client_shows_the_mention_another_client_adds(self):
+        view = NoteView(self.room, self.clock)
+        self.room.mention_user("u1")
+        self.room.change_element({"id": "e1", "kind": "mention", "mentions": ["u1"]})
+        self.assertEqual(view.render(), ["@Ann"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+PY
+  ;;
 *) echo "unknown case $case_name" >&2; exit 1 ;;
 esac
 git add -A; git commit -qm "Initial"

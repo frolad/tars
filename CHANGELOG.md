@@ -2,6 +2,53 @@
 
 Changes from 0.7.0 on. Each version's section is also its GitHub release's text.
 
+## 0.8.1
+
+How the agent chooses what to recommend: four rules in `skills/sttp-software-engineering/SKILL.md`, which TARS loads
+at the start of every session. Each was kept only after a test case built from a real session failed without it and
+passed with it.
+
+### Changes
+
+- A way the code already has for the job is the first option, even when it needs a fix. The agent proposes that fix
+  as a step of its own, before the change, and does not add new code beside it. What the code next to the change
+  already does for the job counts as that way, and an existing message, event or call sent from a place that does
+  not send it today counts as new code. That the existing way falls short today does not rule it out, and neither
+  does a case its fix would still miss that nobody reported: the agent asks you about that case. Before, the rule
+  was "The existing code stays as it is for the new use", and an agent added a second way next to a retry that was
+  slightly too short.
+- The agent recommends the option that fits what was asked, not the smallest and not the widest. It covers every
+  case the thing must handle, solves the problem where it lives and leaves alone what works today and nobody asked
+  to change. An option that is small because it hardcodes today's values, guards a symptom or leaves a case out is
+  not it, and neither is one that also changes other places. Before, a login asked for one shared host was
+  recommended for every machine.
+- Before proposing or building more than was asked, the agent names the requirement that adds it and who asked for
+  it. A refusal, a guard, "safe on every machine" or "the same everywhere" that comes only from a plan's wording or
+  from the agent is put to you as an option of its own and is not built in silently. A way you named stays an
+  option until a fact read in the session rules it out.
+- Before a flag, a parameter or a second function that keeps old behaviour for some callers, the agent reads what
+  each caller does with it. When a caller needs it only because other code is wrong, the agent proposes that code's
+  fix as the first step, and the callers then need nothing. Before, a flag was added to a shared getter and a bug
+  in another reader was left for later.
+- `/workshop-grill`: a subagent that looks up a fact starts with a fresh context, not a copy of the conversation,
+  and a grill is done only when every fact a question needs is looked up or written "unverified".
+
+### For contributors
+
+- Start a skill's test runs outside your working session, each as its own `claude -p`. A run started as a subagent
+  of a session gets what you typed there, every question dialog with the answer picked, and the project's memory
+  notes copied in, so a question that names a test case reaches every run started after it. Counts taken that way
+  led to three choices in this release that had to be taken back
+  (`docs/tars-reports/session-lessons/01-tars.md`, Traps). The suites' READMEs still describe a run as a subagent.
+- `evals/workshop-grill/` has eleven more cases, 6 to 16: each is workshop-forge's question before an iteration,
+  over a small repo, and is graded on which way the reply recommends. Their repos are built by
+  `fixtures/fit_fixtures.sh` and by the engineering suite's fixture script. The grader reads a case's number from
+  its folder's name; it took the first six characters, so case 10 would have been graded as case 1.
+- `evals/sttp-software-engineering/` has one more case, 6, the same fix to choose asked as a plain question, and
+  its grader adds a judge's results to a run's checks.
+- `docs/tars-reports/session-lessons/` is the record of the task these rules come from. It is in progress: the rules
+  on questions, on "done" and on forge's steps follow in later versions.
+
 ## 0.8.0
 
 tars-mod is now part of tars: there is no separate tars-mod plugin any more.

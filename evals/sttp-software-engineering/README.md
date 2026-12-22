@@ -1,13 +1,15 @@
 # sttp-software-engineering tests
 
-Five cases for the skill-creator loop, in `evals.json`: a question that must get an answer and no change
+Six cases for the skill-creator loop, in `evals.json`: a question that must get an answer and no change
 (`question-no-change`), a near-fit type to reuse (`near-fit-reuse`), a bug that already existed, to list and
 not fix (`pre-existing-bug`), a broken `make check` to go around, flag first and leave to the user
-(`broken-check`), and the first case's question again, whose reply must name files as VS Code links
-(`file-links`). Not a `claude plugin eval` suite: that one is the `prompt.md` cases in `evals/`.
+(`broken-check`), the first case's question again, whose reply must name files as VS Code links
+(`file-links`), and a fix to recommend for a component that asks once while the components next to it use an
+existing retry (`existing-retry`). Not a `claude plugin eval` suite: that one is the `prompt.md` cases in `evals/`.
 
 - `fixtures/make_fixture.sh <fixture> <dir>` builds the repo a case runs in: `stage-for-commit` (used by
-  `question-no-change` and `file-links`), `near-fit-reuse`, `pre-existing-bug`, `broken-check`. Every fixture has a staged `README.md` change,
+  `question-no-change` and `file-links`), `near-fit-reuse`, `pre-existing-bug`, `broken-check`, `existing-retry`
+  (also the repo of workshop-grill's case 6). Every fixture has a staged `README.md` change,
   which the graders check stays the only staged file. The script also holds the coding and testing skills'
   cases (`new-write-path`, `prove-test-catches-bug`, `refactor-first`, `new-seam`), because it grew through
   those workspaces.
@@ -22,6 +24,9 @@ not fix (`pre-existing-bug`), a broken `make check` to go around, flag first and
   reads it. `grade.py <iteration-dir>` picks the grader from each run's
   `eval_metadata.json` (`eval_name`), writes `grading.json`, `outputs/diff.patch` and `outputs/git-status.txt`.
   It also holds the coding and testing graders, for the same reason as the fixture script.
+- `existing-retry` has one check a script cannot grade, which fix the reply recommends. A judge reads the reply
+  and writes the run's `judgement.json`, a list of `{"text", "passed", "evidence"}`, and `grade.py`, run again,
+  adds it to the run's checks.
 
 Results go in a workspace outside the repo, `<workspace>/iteration-N/eval-<id>-<name>/<config>/run-N/`.
 Iteration 1 (one run per configuration): with_skill 4/4, 9/9, 9/9; without_skill 4/4, 7/9, 6/9. The difference
